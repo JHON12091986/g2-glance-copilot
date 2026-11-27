@@ -1,0 +1,136 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G2 Glance Copilot — 576x288 HUD</title>
+  <style>
+    body {
+      background: #111;
+      color: #e5e7eb;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+      gap: 16px;
+    }
+    .hud-frame {
+      width: 576px;
+      height: 288px;
+      background: #07140b;
+      color: #39ff88;
+      border: 3px solid #1f5c36;
+      border-radius: 10px;
+      padding: 16px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-shadow: 0 0 8px rgba(57, 255, 136, 0.35);
+    }
+    .hud-title {
+      font-size: 13px;
+      letter-spacing: 2px;
+      border-bottom: 1px solid #19472a;
+      padding-bottom: 6px;
+      text-transform: uppercase;
+    }
+    .hud-lines {
+      font-size: 18px;
+      line-height: 1.35;
+      white-space: pre-line;
+    }
+    .hud-prompt {
+      font-size: 13px;
+      color: #9effc4;
+      border-top: 1px solid #19472a;
+      padding-top: 6px;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      max-width: 576px;
+    }
+    button {
+      background: #1f2937;
+      color: #f9fafb;
+      border: 1px solid #374151;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    button:hover { background: #374151; }
+  </style>
+</head>
+<body>
+  <div class="hud-frame">
+    <div id="hudTitle" class="hud-title">G2 HEADS UP — READY</div>
+    <div id="hudLines" class="hud-lines">Awaiting Telegram or Market brief...</div>
+    <div id="hudPrompt" class="hud-prompt">Tap / Ring: YES to send · NO to cancel</div>
+  </div>
+
+  <div class="controls">
+    <button onclick="loadTelegramBrief()">Test Telegram Brief</button>
+    <button onclick="loadMarketBrief()">Test Market (Testnet)</button>
+    <button onclick="sendConfirm(true)">Confirm (YES)</button>
+    <button onclick="sendConfirm(false)">Cancel (NO)</button>
+  </div>
+
+  <script>
+    let currentActionId = null;
+
+    function renderHud(title, lines, prompt) {
+      document.getElementById("hudTitle").textContent = title;
+      document.getElementById("hudLines").textContent = lines.join("\n");
+      document.getElementById("hudPrompt").textContent = prompt;
+    }
+
+    async function loadTelegramBrief() {
+      const res = await fetch("/hud/telegram-brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_name: "DevOps Perú",
+          sender: "Carlos",
+          message: "API latency at 610ms on worker-2, auto-scaling triggered",
+          voice_instruction: "Checking worker-2 metrics now"
+        })
+      });
+      const data = await res.json();
+      currentActionId = data.action_id;
+      renderHud(data.screen_title, data.lines, data.confirm_prompt);
+    }
+
+    async function loadMarketBrief() {
+      const res = await fetch("/hud/market-brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          venue: "Hyperliquid Testnet",
+          symbol: "ETH-PERP",
+          change_pct: -2.4,
+          note: "Read-only testnet alert: price near support"
+        })
+      });
+      const data = await res.json();
+      currentActionId = data.action_id;
+      renderHud(data.screen_title, data.lines, data.confirm_prompt);
+    }
+
+    async function sendConfirm(confirmed) {
+      if (!currentActionId) return;
+      const res = await fetch("/hud/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action_id: currentActionId, confirmed })
+      });
+      const data = await res.json();
+      currentActionId = null;
+      renderHud("G2 ACTION RESULT", data.hud_lines, "Status: " + data.status);
+    }
+  </script>
+</body>
+</html>

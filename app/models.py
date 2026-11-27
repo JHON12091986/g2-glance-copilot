@@ -12,6 +12,13 @@ class TelegramMessageInput(BaseModel):
     )
 
 
+class MarketAlertInput(BaseModel):
+    venue: str = Field(..., min_length=1, max_length=50, examples=["Hyperliquid Testnet"])
+    symbol: str = Field(..., min_length=1, max_length=30, examples=["ETH-PERP"])
+    change_pct: float = Field(..., ge=-100.0, le=100.0, examples=[-2.4])
+    note: str = Field(default="Testnet read-only alert", max_length=160)
+
+
 class GlanceBriefResponse(BaseModel):
     action_id: str
     screen_title: str

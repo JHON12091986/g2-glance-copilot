@@ -1,25 +1,34 @@
-﻿from uuid import uuid4
+﻿from pathlib import Path
+from uuid import uuid4
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from app.formatter import build_draft_reply, build_short_digest, to_hud_lines
 from app.models import (
     ActionConfirmRequest,
     ActionConfirmResponse,
     GlanceBriefResponse,
+    MarketAlertInput,
     TelegramMessageInput,
 )
 
 app = FastAPI(
     title="G2 Glance Copilot API",
-    version="0.2.0",
+    version="0.3.0",
     description="Backend en Python para lectura rapida y confirmacion de respuestas en Even G2.",
 )
 
 PENDING_ACTIONS: dict[str, dict[str, str]] = {}
+WEB_INDEX = Path(__file__).resolve().parent.parent / "web" / "index.html"
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "g2-glance-copilot"}
+
+
+@app.get("/sim", response_class=FileResponse)
+def simulator() -> FileResponse:
+    return FileResponse(WEB_INDEX)
 
 
 @app.post("/hud/telegram-brief", response_model=GlanceBriefResponse)
@@ -41,6 +50,28 @@ def telegram_brief(payload: TelegramMessageInput) -> GlanceBriefResponse:
         lines=to_hud_lines(hud_text),
         draft_reply=draft,
         confirm_prompt="Tap / Ring: Send draft? (YES / NO)",
+    )
+
+
+@app.post("/hud/market-brief", response_model=GlanceBriefResponse)
+def market_brief(payload: MarketAlertInput) -> GlanceBriefResponse:
+    action_id = str(uuid4())[:8]
+    sign = "+" if payload.change_pct >= 0 else ""
+    draft = f"Log note on {payload.symbol} ({sign}{payload.change_pct}%)"
+
+    PENDING_ACTIONS[action_id] = {
+        "chat_name": payload.venue,
+        "sender": payload.symbol,
+        "draft": draft,
+    }
+
+    hud_text = f"[{payload.venue}] {payload.symbol} {sign}{payload.change_pct}% · {payload.note}"
+    return GlanceBriefResponse(
+        action_id=action_id,
+        screen_title="G2 MARKET TESTNET",
+        lines=to_hud_lines(hud_text),
+        draft_reply=draft,
+        confirm_prompt="Tap / Ring: Log alert ack? (YES / NO)",
     )
 
 
