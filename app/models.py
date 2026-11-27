@@ -21,6 +21,7 @@ class MarketAlertInput(BaseModel):
 
 class GlanceBriefResponse(BaseModel):
     action_id: str
+    track: str
     screen_title: str
     lines: list[str]
     draft_reply: str
@@ -38,3 +39,11 @@ class ActionConfirmResponse(BaseModel):
     status: str
     final_reply: str | None
     hud_lines: list[str]
+
+
+class ActionLogEntry(BaseModel):
+    action_id: str
+    track: str
+    target: str
+    status: str
+    final_reply: str | None

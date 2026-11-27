@@ -6,19 +6,19 @@
   <title>G2 Glance Copilot — 576x288 HUD</title>
   <style>
     body {
-      background: #111;
-      color: #e5e7eb;
+      background: #0d1117;
+      color: #e6edf3;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 24px;
-      gap: 16px;
+      padding: 20px;
+      gap: 14px;
     }
     .hud-frame {
       width: 576px;
       height: 288px;
-      background: #07140b;
+      background: #06140b;
       color: #39ff88;
       border: 3px solid #1f5c36;
       border-radius: 10px;
@@ -38,7 +38,7 @@
     }
     .hud-lines {
       font-size: 18px;
-      line-height: 1.35;
+      line-height: 1.32;
       white-space: pre-line;
     }
     .hud-prompt {
@@ -47,22 +47,51 @@
       border-top: 1px solid #19472a;
       padding-top: 6px;
     }
+    .panel {
+      width: 576px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
     .controls {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
-      max-width: 576px;
+    }
+    input {
+      flex: 1;
+      min-width: 240px;
+      background: #161b22;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: inherit;
     }
     button {
-      background: #1f2937;
-      color: #f9fafb;
-      border: 1px solid #374151;
-      padding: 8px 14px;
+      background: #21262d;
+      color: #f0f6fc;
+      border: 1px solid #30363d;
+      padding: 8px 12px;
       border-radius: 6px;
       cursor: pointer;
       font-family: inherit;
     }
-    button:hover { background: #374151; }
+    button:hover { background: #30363d; }
+    .history {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #8b949e;
+    }
+    .history-item {
+      padding: 4px 0;
+      border-bottom: 1px solid #21262d;
+      color: #c9d1d9;
+    }
+    .history-item:last-child { border-bottom: none; }
   </style>
 </head>
 <body>
@@ -72,11 +101,23 @@
     <div id="hudPrompt" class="hud-prompt">Tap / Ring: YES to send · NO to cancel</div>
   </div>
 
-  <div class="controls">
-    <button onclick="loadTelegramBrief()">Test Telegram Brief</button>
-    <button onclick="loadMarketBrief()">Test Market (Testnet)</button>
-    <button onclick="sendConfirm(true)">Confirm (YES)</button>
-    <button onclick="sendConfirm(false)">Cancel (NO)</button>
+  <div class="panel">
+    <div class="controls">
+      <button onclick="loadTelegramBrief()">Test Telegram Brief</button>
+      <button onclick="loadMarketBrief()">Test Market (Testnet)</button>
+      <button onclick="refreshHistory()">Refresh Log</button>
+    </div>
+
+    <div class="controls">
+      <input id="customReply" type="text" placeholder="Optional voice/custom reply before YES..." />
+      <button onclick="sendConfirm(true)">Confirm (YES)</button>
+      <button onclick="sendConfirm(false)">Cancel (NO)</button>
+    </div>
+
+    <div class="history">
+      <div><strong>Recent HUD Actions (Read & Write Log)</strong></div>
+      <div id="historyList">No actions confirmed yet.</div>
+    </div>
   </div>
 
   <script>
@@ -101,6 +142,7 @@
       });
       const data = await res.json();
       currentActionId = data.action_id;
+      document.getElementById("customReply").value = data.draft_reply;
       renderHud(data.screen_title, data.lines, data.confirm_prompt);
     }
 
@@ -117,19 +159,40 @@
       });
       const data = await res.json();
       currentActionId = data.action_id;
+      document.getElementById("customReply").value = data.draft_reply;
       renderHud(data.screen_title, data.lines, data.confirm_prompt);
     }
 
     async function sendConfirm(confirmed) {
       if (!currentActionId) return;
+      const customReply = document.getElementById("customReply").value;
       const res = await fetch("/hud/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action_id: currentActionId, confirmed })
+        body: JSON.stringify({
+          action_id: currentActionId,
+          confirmed,
+          custom_reply: customReply || null
+        })
       });
       const data = await res.json();
       currentActionId = null;
+      document.getElementById("customReply").value = "";
       renderHud("G2 ACTION RESULT", data.hud_lines, "Status: " + data.status);
+      await refreshHistory();
+    }
+
+    async function refreshHistory() {
+      const res = await fetch("/hud/history");
+      const items = await res.json();
+      const container = document.getElementById("historyList");
+      if (!items.length) {
+        container.textContent = "No actions confirmed yet.";
+        return;
+      }
+      container.innerHTML = items.map(it =>
+        `<div class="history-item">[${it.action_id}] <strong>${it.target}</strong> -> ${it.status}${it.final_reply ? " (" + it.final_reply + ")" : ""}</div>`
+      ).join("");
     }
   </script>
 </body>

@@ -18,7 +18,7 @@
                 if len(lines) >= max_lines:
                     return lines
             current = word[:max_chars]
-            if len(lines) >= max_lines - 1 and len(words) > 1:
+            if len(lines) >= max_lines - 1:
                 lines.append(current)
                 return lines
 
@@ -28,7 +28,7 @@
     return lines[:max_lines]
 
 
-def build_short_digest(message: str, max_words: int = 14) -> str:
+def build_short_digest(message: str, max_words: int = 12) -> str:
     """Genera un resumen corto de un vistazo sin relleno."""
     words = " ".join(message.split()).split(" ")
     if len(words) <= max_words:
@@ -42,8 +42,8 @@ def build_draft_reply(sender: str, message: str, voice_instruction: str | None =
         return " ".join(voice_instruction.split())[:120]
 
     lowered = message.lower()
-    if any(k in lowered for k in ("error", "down", "alert", "latency", "fail", "caido")):
+    if any(k in lowered for k in ("error", "down", "alert", "latency", "fail", "caido", "cpu")):
         return f"Got it {sender}, checking now and sending status in 5m."
-    if any(k in lowered for k in ("price", "trade", "alert", "signal", "order")):
+    if any(k in lowered for k in ("price", "trade", "alert", "signal", "order", "perp")):
         return f"Noted {sender}, reviewing levels before any action."
     return f"Received {sender}, will follow up shortly."
